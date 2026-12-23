@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- DOBRO: maintenance revision; original artwork, course and game rules preserved. -->
 <html lang="ru">
 <head>
 <!--
@@ -187,6 +188,7 @@ Copyright 2011 Google Inc. All Rights Reserved.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
 <title>Dobro game</title>
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAgUlEQVR42u2XQQqAMAwE8wS9+Li8qZ/qr3rTIM1RxUCyKFuYY9mhLTQry7rJRI1uDGNPYswM9VwPb4mhVzQXUEC4ozKPBCXQJfnOH9+EAMNPbgXeLLhAVOhbAhHZMoHoHgpQgAIUoMB/BEo+I84D5SNZ1VAKH8vhxQRezeDlFFrPDyyv6G+iW5RrAAAAAElFTkSuQmCC">
 <style>
@@ -437,10 +439,47 @@ html,body{width:100%;height:100%;overflow:hidden}
 #run-view{left:0;width:100%;transform:none}
 #run-caption{left:50%;width:calc(var(--panel-width) * .93);transform:translateX(-50%);font-size:calc(18 * var(--u))}
 @media (orientation:landscape){.profile-form .form-field{min-height:32px}.profile-form .field-error,.profile-form .form-note{top:max(calc(223.25 * var(--u)),calc(152 * var(--u) + 35px))}.sound-control{top:12px}}
+/* Maintenance: retain readable menu proportions on short landscape displays.
+   The actual running scene remains constrained to the viewport. */
+@media (orientation:landscape) and (max-height:599px){
+ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+ body{display:block}
+ #game:not([data-view="run"]){min-height:640px}
+ #game[data-view="run"]{height:100dvh}
+ #game[data-view="run"] .run-toolbar{top:12px;right:12px;align-items:center;gap:8px}
+ #game[data-view="run"] .run-stats{font-size:14px;height:32px;gap:8px}
+ #game[data-view="run"] .run-stats img{width:18px}
+ #game[data-view="run"] .run-stats span[role="status"]{min-width:30px;gap:4px}
+ #game[data-view="run"] .sound-control{top:12px;left:12px;width:44px}
+ #game[data-view="run"] .pause-control{width:44px;height:44px}
+ #game[data-view="run"] .pause-control img{width:16px}
+ #game[data-view="run"] #run-caption{font-size:12px}
+}
+@media (orientation:portrait){
+ #game[data-view="run"] .pause-control{min-width:36px;min-height:36px}
+ #game[data-view="run"] .run-stats{font-size:max(12px,calc(16 * var(--u)))}
+}
+
+/* DOBRO server integration — visible only when configured. */
+#game [hidden]{display:none!important}
+#server-panel{position:absolute;inset:0;z-index:100;display:grid;place-items:center;background:#10121dea;padding:16px;text-align:center}
+#server-panel>div{width:min(100%,320px);background:#31243f;border:1px solid #8b6aaaba;padding:20px;border-radius:14px;color:white;display:grid;gap:14px;box-sizing:border-box}
+#server-message{font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#server-retry,#prize-skip,#prize-refresh,#rating-pagination button{padding:8px 10px;min-height:30px;font-size:12px;position:static}
+#game[data-server="true"] .delivery{display:flex;overflow-wrap:anywhere;margin-bottom:calc(8 * var(--u))}
+#rating-pagination{display:flex;justify-content:space-between;align-items:center;font-size:calc(11 * var(--u));gap:4px}
+#rating-pagination button:disabled{opacity:.5}
+#game[data-server="true"] #thanks{gap:calc(4 * var(--u))}
+#game[data-server="true"] #prize-refresh{justify-self:center;}
+#game[data-server="true"] .certificate-demo{overflow-wrap:anywhere}
+#game[data-server="true"] #prize-actions{gap:calc(5 * var(--u))}
+#game[data-server="true"] #claim:disabled{opacity:.6}
+#game[data-server="true"] #finale .finale-stage{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+
 </style>
 </head>
 <body>
-<main id="game" data-roster="goat" data-view="loading" aria-label="Dobro game">
+<main id="game" data-roster="goat" data-view="loading" data-api-base="" data-game-version="women" aria-label="Dobro game">
   <canvas id="scene" width="750" height="1624" aria-hidden="true"></canvas>
   <button id="sound-toggle" class="ui-button sound-control" type="button" aria-label="Звук игры" aria-pressed="true">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -450,6 +489,7 @@ html,body{width:100%;height:100%;overflow:hidden}
     </svg>
   </button>
   <p id="loading-text" role="status">Загрузка…</p>
+  <div id="server-panel" role="dialog" aria-modal="true" aria-label="Связь с сервером" hidden><div><p id="server-message" role="status" aria-live="polite"></p><button id="server-retry" class="ui-button" type="button" hidden>Повторить запрос</button></div></div>
   <section class="view" id="home" aria-label="Dobro game">
     <h1 class="sr">Dobro. Новогодний забе-е-е-е-г!</h1>
     <p class="intro-copy">Перепрыгни через все челленджи уходящего года и выиграй новогодний приз от DOBRO!</p>
@@ -480,7 +520,7 @@ html,body{width:100%;height:100%;overflow:hidden}
       <label class="heading" for="player-email">Куда отправить приз?</label>
       <input class="form-field" id="player-email" name="email" type="email" maxlength="254" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="name@example.com" aria-describedby="email-error email-note" required>
       <p class="field-error" id="email-error" aria-live="polite"></p>
-      <p class="form-note" id="email-note">Укажи свою почту.<br>Обещаем, всё останется между нами!</p>
+      <p class="form-note" id="email-note">В демо почта используется для рейтинга.<br>Письмо не отправляется.</p>
       <button class="ui-button pill" type="submit">Дальше</button>
     </form>
   </section>
@@ -523,7 +563,7 @@ html,body{width:100%;height:100%;overflow:hidden}
         </div>
         <section class="participant-ranking" id="ranking" aria-labelledby="rating-title" hidden>
           <div class="result-rank">
-            <h3 id="rating-title">Рейтинг участников</h3>
+            <h3 id="rating-title">Локальный рейтинг</h3>
             <strong id="rank-value" role="status"></strong>
           </div>
           <div class="ranking-scroll" id="ranking-scroll" role="region" aria-label="Результаты участников" tabindex="0" hidden>
@@ -532,6 +572,7 @@ html,body{width:100%;height:100%;overflow:hidden}
               <tbody id="rating-rows"></tbody>
             </table>
           </div>
+          <div id="rating-pagination" hidden><button type="button" class="ui-button" id="rating-previous">Назад</button><span id="rating-page" aria-live="polite">Стр. 1</span><button type="button" class="ui-button" id="rating-next">Дальше</button></div>
         </section>
       </section>
       <div class="certificate-flight" id="certificate-flight">
@@ -540,24 +581,25 @@ html,body{width:100%;height:100%;overflow:hidden}
         <div class="certificate-paper">
           <h1 id="gift-title">С наступающим 2027!</h1>
           <p class="certificate-greeting"><strong id="certificate-recipient"></strong><span id="greeting-wish-start">Пусть</span> впереди будет больше тёплых встреч, приятных неожиданностей и поводов для радости. А о первом сюрпризе мы уже позаботились!</p>
-          <p class="certificate-gift"><strong>Дарим подарочный сертификат OZON</strong> — самое время исполнить одно из своих давних желаний.</p>
+          <p class="certificate-gift"><strong id="prize-name">Дарим подарочный сертификат OZON</strong><span id="prize-suffix"> — самое время исполнить одно из своих давних желаний.</span></p>
           <p class="certificate-signoff">С теплом, <strong>DOBRO</strong></p>
         </div>
         <span class="mail-piece mail-front" aria-hidden="true"></span>
       </div>
       <div id="prize-actions">
         <button class="ui-button pill" id="claim" type="button">Забрать</button>
-        <p class="certificate-demo">Демо · письмо на почту не отправляется</p>
+        <p class="certificate-demo" id="prize-note" role="status">Демо · письмо на почту не отправляется</p><button id="prize-skip" class="ui-button" type="button" hidden>Продолжить без приза</button>
       </div>
       <div id="thanks" tabindex="-1" data-rating-api="">
-        <div class="delivery">
+        <div class="delivery" id="delivery-block">
           <span class="delivery-icon" aria-hidden="true"><img id="delivery-mail" alt=""></span>
           <div class="first-run-message">
-            <p><strong>Наши олени уже в пути!</strong></p>
-            <p>Проверьте почту — там подарок.</p>
+            <p><strong id="delivery-title">Забег завершён!</strong></p>
+            <p id="delivery-message" role="status">Демо: письмо и сертификат на почту не отправлены.</p>
             <p>А пока забирайте кастомные стикеры для ваших чатов!</p>
           </div>
         </div>
+        <button id="prize-refresh" class="ui-button" type="button" hidden>Проверить статус подарка</button>
         <a class="ui-button" id="sticker-pack" href="https://t.me/addstickers/dobro27" target="_blank" rel="noopener noreferrer">Стикерпак @dobro27</a>
         <button class="ui-button" id="replay" type="button" aria-describedby="replay-note"><span>Играть еще<span aria-hidden="true">*</span></span></button>
         <p class="replay-note" id="replay-note">*Повторное прохождение не принесет приз, но играть можно сколько угодно раз.</p>
@@ -2060,7 +2102,11 @@ const DobroAudio=(()=>{
     music.connect(master);
    }
    if(context.state==='suspended')context.resume().catch(()=>{});
-  }catch{}
+   if(audible)master.gain.setTargetAtTime(.22,context.currentTime,.06);
+  }catch{
+   if(context)try{context.close().catch(()=>{});}catch{}
+   context=master=music=ambience=undefined;
+  }
  }
  function createAmbience(){
   const buffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate),data=buffer.getChannelData(0);
@@ -2130,32 +2176,32 @@ const DobroAudio=(()=>{
   }
  }
 
- function jump(second){if(!audible)return;const now=context.currentTime;tone(second?86:81,now,.12,.19,'sine');tone(second?91:86,now+.06,.14,.12,'sine');}
+ function jump(second){if(!audible||!context)return;const now=context.currentTime;tone(second?86:81,now,.12,.19,'sine');tone(second?91:86,now+.06,.14,.12,'sine');}
  function collect(){
-  if(!audible)return;
+  if(!audible||!context)return;
   const now=context.currentTime;
   tone(84,now,.18,.13,'sine');
   tone(88,now+.052,.19,.1,'sine');
   tone(91,now+.104,.18,.072,'sine');
  }
  function recover(){
-  if(!audible)return;
+  if(!audible||!context)return;
   const now=context.currentTime;
   [67,74,79].forEach((note,i)=>tone(note,now+i*.057,.21,.18-i*.028,'triangle'));
  }
  function doorway(){
-  if(!audible)return;
+  if(!audible||!context)return;
   const now=context.currentTime;
   [76,79,84,88].forEach((note,i)=>tone(note,now+.03+i*.076,.34,.098-i*.016,'sine'));
  }
  const keeperNotes={look:[66,79],pose:[76,84,88],heart:[72,76,81],photo:[82,89],seat:[47,50],phone:[81,81,85],dance:[66,73,78],hit:[44,48],pass:[74,79,83]};
  function keeper(cue){
-  if(!audible)return;
+  if(!audible||!context)return;
   const now=context.currentTime;
   keeperNotes[cue]?.forEach((note,i)=>tone(note,now+i*.065,cue==='hit'?.12:.25,i===0?.12:.085,cue==='hit'?'triangle':'sine'));
  }
  function unwrap(){
-  if(!audible)return;
+  if(!audible||!context)return;
   const now=context.currentTime;
   [79,84,88,91].forEach((note,i)=>tone(note,now+.07+i*.085,.44,.17-i*.02,'sine'));
  }
@@ -2172,6 +2218,12 @@ const DobroAudio=(()=>{
   const prefix = roster ? `dobro.rating.${roster}.v3.` : 'dobro.rating.v3.';
   const memory = new Map();
   const compare = (a,b) => b.score-a.score || b.lives-a.lives;
+  const validAppearance = new Set(['goat','sheep','goat-work','sheep-work','goat-disco','sheep-disco']);
+  function validResult(entry) {
+    return entry && typeof entry.name==='string' && entry.name.trim().length>0 && entry.name.length<=24 &&
+      validAppearance.has(entry.appearance) && Number.isInteger(entry.score) && entry.score>=0 && entry.score<=50 &&
+      Number.isInteger(entry.lives) && entry.lives>=1 && entry.lives<=3;
+  }
 
   function rank(entries) {
     let place = 0;
@@ -2197,8 +2249,7 @@ const DobroAudio=(()=>{
         if (!key?.startsWith(prefix)) continue;
         let entry;
         try { entry = JSON.parse(storage.getItem(key)); } catch { continue; }
-        if (!entry || typeof entry.name!=='string' || typeof entry.appearance!=='string' ||
-          !Number.isInteger(entry.score) || !Number.isInteger(entry.lives)) continue;
+        if (!validResult(entry)) continue;
         if (!entries.has(key) || compare(entry,entries.get(key))<0) entries.set(key,entry);
       }
     } catch { /* Storage can be unavailable for private windows and local files. */ }
@@ -2223,9 +2274,13 @@ const DobroAudio=(()=>{
   }
 
   async function request(url,options) {
-    const response = await fetch(url,{credentials:'include',cache:'no-store',signal:AbortSignal.timeout?.(6000),...options});
-    if (!response.ok) throw new Error('Rating request failed');
-    return response;
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),6000);
+    try {
+      const response = await fetch(url,{credentials:'include',cache:'no-store',...options,signal:controller.signal});
+      if (!response.ok) throw new Error('Rating request failed');
+      return options?.method==='POST' ? undefined : await response.json();
+    } finally { clearTimeout(timeout); }
   }
 
   // Set data-rating-api on #thanks to the shared endpoint. POST upserts the best score
@@ -2236,8 +2291,10 @@ const DobroAudio=(()=>{
   }
 
   async function listShared(url) {
-    const response = await request(url);
-    const {entries} = await response.json();
+    const payload = await request(url);
+    const entries=payload?.entries;
+    if (!Array.isArray(entries) || entries.some(entry=>!validResult(entry) || typeof entry.current!=='boolean') ||
+        entries.filter(entry=>entry.current).length>1) throw new Error('Invalid rating response');
     return rank(entries);
   }
 
@@ -2350,18 +2407,278 @@ const superCoins=DobroCoins.supersAlong(obstacles);
 const collectibles=[...routeCoins,...superCoins];
 let runEnded=false,replay=false;
 let runScore=0,livesRemaining=MAX_LIVES;
-const ratingApi=el('thanks').dataset.ratingApi;
+const ratingApi=el('thanks').dataset.ratingApi.trim();
+if(ratingApi)el('rating-title').textContent='Рейтинг участников';
 let summaryRanking,summaryVisit=0;
+/* DOBRO 2027 — configurable server client. No endpoint or secrets are embedded. */
+const DobroServer=(()=>{
+ const base=(game.dataset.apiBase||'').trim().replace(/\/+$/,'');
+ const version=game.dataset.gameVersion|| (roster==='sheep'?'men':'women');
+ const enabled=!!base, courseVersion='dobro-2027-v1';
+ const codes={
+  INVITE_REQUIRED:'Откройте персональную ссылку из письма.',INVITE_INVALID:'Приглашение не найдено.',INVITE_EXPIRED:'Срок действия приглашения истёк.',
+  INVITE_USED:'Это приглашение уже использовано.',VERSION_MISMATCH:'Откройте ссылку на нужную версию игры.',EMAIL_TAKEN:'Этот email уже зарегистрирован.',
+  BROWSER_TAKEN:'В этом браузере уже зарегистрирован участник.',SESSION_INVALID:'Сессия недействительна. Откройте персональную ссылку снова.',
+  INVALID_RESULT:'Сервер не принял результат забега.',POOL_EMPTY:'Сертификаты временно недоступны.',MAIL_FAILED:'Не удалось отправить письмо. Обратитесь к организатору.',
+  INVALID_PROFILE:'Проверьте имя, электронную почту и персонажа.',COURSE_VERSION:'Версия трассы не совпадает с сервером. Обновите игру.',
+  NETWORK:'Нет связи с сервером. Попробуйте ещё раз.',INVALID_RESPONSE:'Некорректный ответ сервера.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'
+ };
+ function error(code){const e=new Error(codes[code]||'Не удалось выполнить запрос. Попробуйте ещё раз.');e.code=code;return e;}
+ function requireThat(condition){if(!condition)throw error('INVALID_RESPONSE');}
+ const str=(v,max=256)=>typeof v==='string'&&v.length>0&&v.length<=max;
+ const int=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
+ const char=v=>characterCatalog.some(c=>c.id===v);
+ function key(){return crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
+ function url(path){
+  requireThat(enabled);
+  const u=new URL(base+path,window.location.href);
+  if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw error('NETWORK');
+  return u.href;
+ }
+ async function request(path,{method='GET',body,requestId}={}){
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const headers={Accept:'application/json','X-Dobro-Client':'dobro-2027-v2'};
+   if(body!==undefined)headers['Content-Type']='application/json';
+   if(requestId)headers['Idempotency-Key']=requestId;
+   let response;
+   try{response=await fetch(url(path),{method,headers,credentials:'include',cache:'no-store',redirect:'error',signal:controller.signal,...(body===undefined?{}:{body:JSON.stringify(body)})});}
+   catch(e){throw error('NETWORK');}
+   let data;try{data=await response.json();}catch{if(response.ok)throw error('INVALID_RESPONSE');}
+   if(!response.ok){const code=data?.error?.code;throw error(typeof code==='string'?code:response.status===401?'SESSION_INVALID':response.status===429?'RATE_LIMIT':'NETWORK');}
+   requireThat(data&&typeof data==='object'&&!Array.isArray(data));
+   return data;
+  }finally{clearTimeout(timer);}
+ }
+ function result(r){
+  requireThat(r&&str(r.runId)&&char(r.appearance)&&int(r.goldCoins,0,30)&&int(r.superCoins,0,4)&&int(r.lives,1,3)&&r.score===r.goldCoins+5*r.superCoins);
+  return r;
+ }
+ function prize(p){
+  requireThat(p&&['none','empty','assigned','queued','accepted','failed'].includes(p.status));
+  if(!['none','empty'].includes(p.status)){
+   requireThat(str(p.assignmentId)&&str(p.name,200)&&(p.nominal===null||p.nominal===undefined||int(p.nominal,1,10000000)));
+  }
+  return p;
+ }
+ function state(s){
+  requireThat(str(s.participantId)&&['men','women'].includes(s.gameVersion)&&s.profile&&str(s.profile.name,24)&&str(s.profile.email,254)&&char(s.profile.appearance)&&typeof s.firstCompleted==='boolean');
+  if(s.gameVersion!==version)throw error('VERSION_MISMATCH');
+  if(s.firstCompleted){result(s.firstResult);result(s.lastResult);}
+  else requireThat(s.firstResult===null&&s.lastResult===null);
+  prize(s.prize);
+  requireThat(s.firstCompleted?s.prize.status!=='none':s.prize.status==='none');
+  return s;
+ }
+ async function invite(token){const data=await request('/invitations/check',{method:'POST',body:{token,gameVersion:version}});requireThat(data.available===true&&data.gameVersion===version);return data;}
+ async function register(token,profile,requestId){return state(await request('/session/register',{method:'POST',requestId,body:{token,gameVersion:version,name:profile.name,email:profile.email,appearance:profile.appearance}}));}
+ async function session(){return state(await request('/session'));}
+ async function start(appearance,requestId){
+  const data=await request('/runs',{method:'POST',requestId,body:{appearance,courseVersion}});
+  requireThat(str(data.runId)&&typeof data.prizeEligible==='boolean');
+  if(data.courseVersion!==courseVersion)throw error('COURSE_VERSION');
+  return data;
+ }
+ async function finish(runId,payload){const data=state(await request('/runs/'+encodeURIComponent(runId)+'/finish',{method:'POST',body:payload}));if(payload.status==='finished'){const r=result(data.acceptedResult);requireThat(r.runId===runId&&r.goldCoins===payload.goldCoins&&r.superCoins===payload.superCoins&&r.lives===payload.lives);}return data;}
+ async function claim(assignmentId){const data=prize(await request('/prizes/'+encodeURIComponent(assignmentId)+'/claim',{method:'POST',body:{}}));requireThat(data.assignmentId===assignmentId&&['queued','accepted','failed'].includes(data.status));return data;}
+ function row(r){requireThat(r&&int(r.place,1,Number.MAX_SAFE_INTEGER)&&str(r.name,24)&&char(r.appearance)&&int(r.score,0,50)&&int(r.lives,1,3)&&typeof r.current==='boolean');return r;}
+ async function rating(preview,page=1){
+  const data=await request('/rating?view='+(preview?'preview':'full')+'&page='+page+'&pageSize='+(preview?3:20));
+  requireThat(Array.isArray(data.entries)&&data.entries.length<=(preview?3:20)&&int(data.total,0,Number.MAX_SAFE_INTEGER)&&data.page===page&&typeof data.hasNext==='boolean');
+  data.entries.forEach(row);requireThat(data.entries.length<=data.total&&data.entries.every(r=>r.place<=data.total)&&data.entries.filter(e=>e.current).length<=1);
+  if(data.current!==null){row(data.current);requireThat(data.current.current&&data.current.place<=data.total);}
+  else requireThat(!data.entries.some(e=>e.current));
+  if(preview&&data.current)requireThat(data.entries.some(e=>e.current));
+  return data;
+ }
+ return {enabled,version,courseVersion,key,error,invite,register,session,start,finish,claim,rating};
+})();
+let onlineState=null,onlineRun=null,serverBusy=false,serverBlocked=false,serverRetry=null,inviteToken='',ratingPage=1,mailTimer=null;
+const pendingKey='dobro:pendingFinish:'+DobroServer.version;
+function setServerPanel(message,retry=null){
+ serverBlocked=true;serverRetry=retry;
+ el('server-panel').hidden=false;el('server-message').textContent=message;el('server-retry').hidden=!retry;
+ for(const node of Array.from(game.children||[]))if(node!==el('server-panel'))node.inert=true;
+ if(retry)el('server-retry').focus({preventScroll:true});
+}
+function closeServerPanel(){
+ serverBlocked=false;serverRetry=null;el('server-panel').hidden=true;
+ for(const node of Array.from(game.children||[]))if(node!==el('server-panel'))node.inert=false;
+ const focus={home:'start',email:'player-email',brief:'go',choose:'select',run:runEnded?'retry':'playfield',prize:'claim',thanks:'thanks'}[view];
+ if(focus)el(focus).focus({preventScroll:true});
+}
+async function serverTask(work,loading='Связываемся с сервером…',handleError=null){
+ if(serverBusy)return;
+ serverBusy=true;setServerPanel(loading);
+ try{await work();closeServerPanel();}
+ catch(e){
+  if(handleError?.(e)){closeServerPanel();}
+  else setServerPanel(e.message||DobroServer.error('NETWORK').message,()=>serverTask(work,loading,handleError));
+ }finally{serverBusy=false;}
+}
+el('server-retry').addEventListener('click',()=>{if(serverRetry&&!serverBusy)serverRetry();});
+function cleanInvite(){
+ inviteToken='';
+ try{const u=new URL(window.location.href);if(u.searchParams.has('token')){u.searchParams.delete('token');window.history.replaceState(null,'',u.href);}}catch{}
+}
+function updateOnlineState(s){onlineState=s;}
+function restoreProfile(s){
+ Object.assign(profile,s.profile);const entry=characterCatalog.find(c=>c.id===profile.appearance);profile.character=entry.character;
+ if(s.firstCompleted){replay=true;game.dataset.replay='true';showAllCharacters();}
+ selectionIndex=appearances.findIndex(c=>c.id===profile.appearance);
+ if(selectionIndex<0){showAllCharacters();selectionIndex=appearances.findIndex(c=>c.id===profile.appearance);}
+}
+function savePending(p){try{window.sessionStorage.setItem(pendingKey,JSON.stringify(p));}catch{}}
+function clearPending(){try{window.sessionStorage.removeItem(pendingKey);}catch{}}
+function readPending(){try{return JSON.parse(window.sessionStorage.getItem(pendingKey)||'null');}catch{return null;}}
+function counts(status){const superCount=superCoins.filter(({id})=>collectedCoins.has(id)).length;return {status,goldCoins:collectedCoins.size-superCount,superCoins:superCount,lives:livesRemaining};}
+function paintResult(r){
+ runScore=r.score;livesRemaining=r.lives;
+ el('score-coins').textContent=String(r.goldCoins);el('score-supers').textContent=String(r.superCoins);el('final-score').textContent=String(r.score);el('final-lives').textContent=String(r.lives);
+}
+function restoreFinalScene(r){
+ profile.appearance=r.appearance;profile.character=characterCatalog.find(c=>c.id===r.appearance).character;
+ selectionIndex=appearances.findIndex(c=>c.id===profile.appearance);
+ world=new DobroPhysics.World({canRam:profile.appearance==='sheep'});world.x=FINISH;world.finished=DobroPhysics.TURN_DURATION+PRE_LETTER_DANCE_DURATION;world.speed=0;
+ startingRun=false;keeperAge=keeperScene().duration;doorAge=DOOR_DURATION;paused=false;runEnded=true;game.dataset.party='true';paintResult(r);
+}
+function prizeLabel(p){return p.name+(p.nominal?' · '+p.nominal+' ₽':'');}
+function paintPrize(){
+ if(!DobroServer.enabled||!onlineState)return;
+ const p=onlineState.prize,assigned=p.status==='assigned',empty=p.status==='empty';
+ el('rating-title').textContent='Рейтинг участников';
+ el('prize-name').textContent=assigned?prizeLabel(p):empty?'Сертификаты временно закончились':'Ваш подарок';
+ el('prize-suffix').hidden=!assigned;
+ el('prize-note').textContent=assigned?'Подарок будет отправлен на '+profile.email:empty?'Результат сохранён. Проверьте наличие позже.':'Состояние подарка можно проверить после забега.';
+ el('claim').textContent=empty?'Проверить наличие':'Забрать';
+ el('claim').disabled=!assigned&&!empty;
+ el('prize-skip').hidden=!empty;
+ el('delivery-title').textContent=p.status==='accepted'?'Письмо принято почтовым сервисом':p.status==='queued'?'Письмо в очереди':p.status==='failed'?'Ошибка отправки письма':empty?'Сертификаты временно недоступны':assigned?'Подарок назначен':'Забег завершён!';
+ el('delivery-message').textContent=(p.assignmentId?prizeLabel(p)+'. ':'')+'Адрес: '+profile.email+(p.status==='accepted'?'. Проверьте входящие и спам.':p.status==='failed'?'. Обратитесь к организатору.':'');
+ el('prize-refresh').hidden=!['queued','empty','failed','assigned'].includes(p.status);
+ // Keep delivery status visible even after a replay (no new prize).
+ el('delivery-block').hidden=false;
+}
+function showOnlineResult(s,r,restore=false){
+ updateOnlineState(s);if(restore)restoreFinalScene(r);else paintResult(r);
+ replay=s.firstCompleted&&r.runId!==s.firstResult.runId;
+ game.dataset.replay=String(replay);
+ paused=false;runEnded=true;
+ if(!replay&&['assigned','empty'].includes(s.prize.status)){show('prize');paintPrize();}
+ else{show('thanks');paintPrize();refreshServerRanking(false);scheduleMailCheck();}
+}
+async function initOnline(){
+ el('email-note').textContent='Укажи почту, на которую отправим подарок.';
+ let s=null;
+ try{s=await DobroServer.session();}catch(e){if(e.code!=='SESSION_INVALID')throw e;}
+ if(s){
+  updateOnlineState(s);restoreProfile(s);cleanInvite();
+  const pending=readPending();
+  if(pending?.participantId===s.participantId&&typeof pending.runId==='string'&&pending.payload){
+   s=await DobroServer.finish(pending.runId,pending.payload);clearPending();updateOnlineState(s);
+  }
+  if(s.firstCompleted)showOnlineResult(s,s.lastResult,true);
+  else {replay=false;game.dataset.replay='false';show('brief');}
+  return;
+ }
+ inviteToken=new URL(window.location.href).searchParams.get('token')||'';
+ if(!inviteToken)throw DobroServer.error('INVITE_REQUIRED');
+ await DobroServer.invite(inviteToken);show('home');
+}
+let registrationKey='',registrationSignature='';
+function registerOnline(){
+ if(serverBusy||serverBlocked)return;
+ const sig=JSON.stringify([inviteToken,profile.name,profile.email,profile.appearance]);
+ if(sig!==registrationSignature){registrationSignature=sig;registrationKey=DobroServer.key();}
+ return serverTask(async()=>{
+  const state=await DobroServer.register(inviteToken,profile,registrationKey);updateOnlineState(state);restoreProfile(state);cleanInvite();
+  if(state.firstCompleted)showOnlineResult(state,state.lastResult,true);else show('brief');
+ },'Регистрируем участника…',e=>{
+  if(['EMAIL_TAKEN','INVALID_PROFILE'].includes(e.code)){
+   el('email-error').textContent=e.message;el('player-email').setAttribute('aria-invalid','true');return true;
+  }return false;
+ });
+}
+function startOnline(){
+ if(serverBusy||serverBlocked||!onlineState||!['choose','brief','run'].includes(view)||view==='run'&&!runEnded)return;
+ const requestId=DobroServer.key(),appearance=profile.appearance;
+ return serverTask(async()=>{
+  onlineRun=await DobroServer.start(appearance,requestId);
+  replay=!onlineRun.prizeEligible;game.dataset.replay=String(replay);beginLocalRun();
+ },'Готовим забег…');
+}
+function finishOnline(status){
+ if(serverBusy||runEnded&&status==='finished'||!onlineRun)return;
+ const runId=onlineRun.runId,payload=counts(status),pending={participantId:onlineState.participantId,runId,payload};
+ runEnded=true;paused=true;savePending(pending);
+ return serverTask(async()=>{
+  const state=await DobroServer.finish(runId,payload);clearPending();updateOnlineState(state);onlineRun=null;
+  if(status==='finished')showOnlineResult(state,state.acceptedResult);
+  else{el('retry').disabled=false;paused=true;}
+ },'Сохраняем результат…');
+}
+function refreshPrize(){
+ if(serverBusy||serverBlocked||!onlineState)return;
+ return serverTask(async()=>{
+  let s=await DobroServer.session();
+  if(s.prize.status==='empty'&&s.firstResult){
+   const r=s.firstResult;s=await DobroServer.finish(r.runId,{status:'finished',goldCoins:r.goldCoins,superCoins:r.superCoins,lives:r.lives});
+  }
+  updateOnlineState(s);
+  if(['assigned','empty'].includes(s.prize.status)&&view==='prize'){paintPrize();}
+  else if(s.prize.status==='assigned'){showOnlineResult(s,s.firstResult,true);}
+  else{if(view==='prize')showRunSummary();paintPrize();scheduleMailCheck();}
+ },'Проверяем подарок…');
+}
+async function claimOnline(){
+ if(serverBusy||serverBlocked||!onlineState||view!=='prize')return;
+ const p=onlineState.prize;
+ if(p.status==='empty')return refreshPrize();
+ if(p.status!=='assigned')return;
+ await serverTask(async()=>{
+  const prize=await DobroServer.claim(p.assignmentId);
+  onlineState={...onlineState,prize};paintPrize();if(prize.status==='failed'){showRunSummary();return;}animateCertificate();
+ },'Ставим письмо в очередь…');
+}
+function scheduleMailCheck(){
+ if(mailTimer!==null)clearTimeout(mailTimer);mailTimer=null;
+ if(!DobroServer.enabled||view!=='thanks'||onlineState?.prize.status!=='queued')return;
+ mailTimer=setTimeout(async()=>{
+  mailTimer=null;if(view!=='thanks'||serverBusy||serverBlocked)return;
+  try{const s=await DobroServer.session();if(view==='thanks'&&!serverBusy&&!serverBlocked){updateOnlineState(s);paintPrize();}}
+  catch{if(view==='thanks')el('delivery-message').textContent='Не удалось обновить статус. Адрес: '+profile.email;}
+  if(view==='thanks'&&onlineState?.prize.status==='queued')scheduleMailCheck();
+ },5000);
+}
+async function refreshServerRanking(preview,page=1){
+ const visit=++summaryVisit,rankValue=el('rank-value'),rows=el('rating-rows'),scroll=el('ranking-scroll');
+ rankValue.textContent='Подсчитываем…';rows.replaceChildren();scroll.hidden=true;el('rating-pagination').hidden=true;
+ try{
+  const data=await DobroServer.rating(preview,page);
+  if(visit!==summaryVisit||view!==(preview?'prize':'thanks'))return;
+  rows.replaceChildren(...data.entries.map(ratingRow));scroll.hidden=!data.entries.length;scroll.scrollTop=0;
+  rankValue.textContent=data.current?'Ваше место: '+data.current.place+'-е из '+data.total:'Ваше место недоступно';
+  if(!preview){ratingPage=data.page;el('rating-pagination').hidden=false;el('rating-previous').disabled=page<=1;el('rating-next').disabled=!data.hasNext;el('rating-page').textContent='Стр. '+page;}
+ }catch{if(visit===summaryVisit)rankValue.textContent='Рейтинг недоступен';}
+}
+el('rating-previous').addEventListener('click',()=>{if(view==='thanks'&&ratingPage>1)refreshServerRanking(false,ratingPage-1);});
+el('rating-next').addEventListener('click',()=>{if(view==='thanks')refreshServerRanking(false,ratingPage+1);});
+el('prize-skip').addEventListener('click',()=>{if(view==='prize'&&!serverBlocked)showRunSummary();});
+el('prize-refresh').addEventListener('click',refreshPrize);
+
 function setPause(value){
- if(runEnded)return;
- paused=value;
- if(value)DobroAudio.silence();
- el('pause-panel').hidden=!value;
+ if(view!=='run'||runEnded)return;
+ paused=Boolean(value);
+ if(paused)DobroAudio.silence();
+ el('pause-panel').hidden=!paused;
+ el('pause').disabled=paused;
+ el('playfield').disabled=paused;
+ if(!document.hidden)(paused?el('resume'):el('playfield')).focus({preventScroll:true});
  lastTime=undefined;
  accumulator=0;
 }
 el('pause').onclick=()=>setPause(true);el('resume').onclick=()=>setPause(false);
-document.addEventListener('keydown',e=>{if(e.code==='Escape'&&view==='run')setPause(!paused);});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&view==='run'&&!e.repeat&&!runEnded&&!serverBlocked){e.preventDefault();setPause(!paused);}});
 
 function show(id) {
   const hadFocus = game.contains(document.activeElement);
@@ -2373,18 +2690,22 @@ function show(id) {
   viewAge = 0;
   footstepSnow.length=0;
   game.dataset.view = id;
+  if(previousRoad!==undefined)window.scrollTo(0,0);
   if(id==='choose'){
     selectionChangedAt=0;
     selectionDirection=0;
     updateSelectionCopy(appearances[selectionIndex]);
   }
+  if(id!=='thanks'&&mailTimer!==null){clearTimeout(mailTimer);mailTimer=null;}
+  if(id!=='thanks')el('rating-pagination').hidden=true;
   if(id==='prize'){
     certificateSending=false;
     game.dataset.sending='false';
     el('claim').disabled=false;
     el('certificate-recipient').textContent=profile.name?profile.name+', ':'';
     el('greeting-wish-start').textContent=profile.name?'пусть':'Пусть';
-    summaryRanking=refreshRunRanking();
+    summaryRanking=DobroServer.enabled?refreshServerRanking(true):refreshRunRanking();
+    if(DobroServer.enabled)paintPrize();
   }
   el('ranking').hidden=id!=='prize'&&id!=='thanks';
   if (hadFocus && wasFocused) {
@@ -2402,7 +2723,7 @@ function updateSelectionCopy({name,trait}){
 }
 
 function showAllCharacters(){
- if(appearances.length===characterCatalog.length)return;
+ if(appearances.length===characterCatalog.length){selectionIndex=appearances.findIndex(c=>c.id===profile.appearance);Array.from(el('selection-position').children).forEach((dot,i)=>dot.classList.toggle('current',i===selectionIndex));return;}
  appearances=characterCatalog;
  selectionIndex=appearances.findIndex(({id})=>id===profile.appearance);
  const dots=appearances.map((_,index)=>{
@@ -2414,6 +2735,7 @@ function showAllCharacters(){
 }
 
 function toggleCharacter(direction) {
+  if(serverBlocked)return;
   selectionDirection=direction;
   selectionChangedAt=viewAge;
   selectionIndex=(selectionIndex+direction+appearances.length)%appearances.length;
@@ -2428,7 +2750,7 @@ function toggleCharacter(direction) {
 }
 
 el('start').addEventListener('click', () => {
-  if(view!=='home'||selectionWhirl)return;
+  if(view!=='home'||selectionWhirl||serverBlocked)return;
   DobroAudio.unlock();
   DobroAudio.reset();
   if(REDUCED.matches){
@@ -2441,8 +2763,9 @@ el('start').addEventListener('click', () => {
 el('previous').addEventListener('click',()=>toggleCharacter(-1));
 el('next').addEventListener('click',()=>toggleCharacter(1));
 el('select').addEventListener('click', () => {
-  if(view!=='choose')return;
+  if(view!=='choose'||serverBlocked)return;
   if(replay){startRun();return;}
+  if(DobroServer.enabled&&onlineState){show('brief');return;}
   show('name');
   // Prepare the selected look while the player fills in their name.
   const id=profile.appearance;
@@ -2465,6 +2788,7 @@ function bindProfileField(key,next,validate,message,submit){
   });
   el(key+'-form').addEventListener('submit',event=>{
     event.preventDefault();
+    if(serverBlocked||serverBusy)return;
     const value=field.value.trim();
     if(!validate(value,field)){
       field.setAttribute('aria-invalid','true');
@@ -2474,6 +2798,7 @@ function bindProfileField(key,next,validate,message,submit){
       return;
     }
     profile[key]=value;
+    if(key==='email'&&DobroServer.enabled){profile.email=value.toLowerCase();registerOnline();return;}
     show(next);
   });
 }
@@ -2492,6 +2817,10 @@ if(window.visualViewport){
 }
 
 function startRun(){
+ if(DobroServer.enabled)return startOnline();
+ return beginLocalRun();
+}
+function beginLocalRun(){
   startingRun=!REDUCED.matches;
   startJumpQueued=false;
   sledFraming=0;
@@ -2509,6 +2838,8 @@ function startRun(){
   runEnded=false;
   el('pause-panel').hidden=true;
   el('attempt-panel').hidden=true;
+  el('pause').disabled=false;
+  el('playfield').disabled=false;
   el('party-greeting').hidden=true;
   updateLifeCounter();
   updateCoinCounter();
@@ -2516,12 +2847,13 @@ function startRun(){
   paused = false;
   accumulator = 0;
   show('run');
+  el('playfield').focus({preventScroll:true});
   el('run-caption').hidden=false;
 }
 el('go').addEventListener('click',startRun);
 el('retry').addEventListener('click',startRun);
 el('replay').addEventListener('click',()=>{
- if(view!=='thanks')return;
+ if(view!=='thanks'||serverBlocked)return;
  replay=true;
  game.dataset.replay='true';
  showAllCharacters();
@@ -2612,6 +2944,7 @@ async function refreshRunRanking(){
 }
 
 function showRunSummary(){
+ if(DobroServer.enabled){show('thanks');paintPrize();refreshServerRanking(false);scheduleMailCheck();el('thanks').focus({preventScroll:true});return;}
  const fromPrize=view==='prize';
  show('thanks');
  el('thanks').focus({preventScroll:true});
@@ -2628,7 +2961,11 @@ function showCertificateGreeting(){
 }
 
 el('claim').addEventListener('click',()=>{
-  if(view!=='prize'||certificateSending)return;
+  if(view!=='prize'||certificateSending||serverBlocked)return;
+  if(DobroServer.enabled)return claimOnline();
+  animateCertificate();
+});
+function animateCertificate(){
   certificateSending=true;
   game.style.setProperty('--certificate-send-duration',CERTIFICATE_SEND_MS+'ms');
   game.dataset.sending='true';
@@ -2636,7 +2973,7 @@ el('claim').addEventListener('click',()=>{
   DobroAudio.unwrap();
   if(REDUCED.matches)return showCertificateGreeting();
   else certificateSendTimer=setTimeout(showCertificateGreeting,CERTIFICATE_SEND_MS+350);
-});
+}
 el('certificate-flight').addEventListener('animationend',event=>{
   if(event.target===el('certificate-flight')&&event.animationName==='certificate-send')return showCertificateGreeting();
 });
@@ -2667,18 +3004,25 @@ function endAttempt(){
  DobroAudio.silence();
  placeRunSpeech();
  el('run-caption').hidden=true;
+ el('pause-panel').hidden=true;
+ el('pause').disabled=true;
+ el('playfield').disabled=true;
  el('attempt-panel').hidden=false;
  el('retry').focus({preventScroll:true});
+ if(DobroServer.enabled){el('retry').disabled=true;finishOnline('failed');}
 }
 
 document.addEventListener('pointerdown', () => { wasFocused = false; }, {capture:true});
 document.addEventListener('keydown', event => {
   wasFocused = true;
+  if(serverBlocked)return;
   if (view === 'choose' && ['ArrowLeft','ArrowRight'].includes(event.code)) {
     event.preventDefault();
     toggleCharacter(event.code==='ArrowLeft'?-1:1);
   }
-  if (view !== 'run' || !['Space','ArrowUp','Enter'].includes(event.code)) return;
+  if (view !== 'run' || paused || runEnded || !['Space','ArrowUp','Enter'].includes(event.code)) return;
+  // Let native activation work on Pause, Sound, Resume and Retry; only the field jumps.
+  if (event.target!==el('playfield') && event.target?.closest?.('button,a,input,textarea,select,[contenteditable="true"]')) return;
   event.preventDefault();
   if (!event.repeat) action();
 });
@@ -2688,12 +3032,12 @@ el('playfield').addEventListener('pointerdown', event => {
   action();
 });
 el('playfield').addEventListener('click', event => {
-  if (event.detail === 0 && !event.pointerType) action();
+  if (event.detail === 0 && !event.pointerType && !el('playfield').disabled) action();
 });
 document.addEventListener('visibilitychange', () => { lastTime=undefined;accumulator=0;if(document.hidden){DobroAudio.silence();if(view==='run')setPause(true);} });
 
 function action() {
- if(view!=='run'||paused||crossingDoor()||facingKeeper())return;
+ if(view!=='run'||paused||serverBlocked||crossingDoor()||facingKeeper())return;
  if(startingRun){startJumpQueued=true;return;}
  if(world.jump())DobroAudio.jump(world.jumps>1);
 }
@@ -2771,6 +3115,7 @@ function updateWorld(dt) {
   }
  }
  if(view==='run'&&world.finished>=DobroPhysics.TURN_DURATION+PRE_LETTER_DANCE_DURATION){
+  if(DobroServer.enabled){finishOnline('finished');return;}
   if(replay)return showRunSummary();
   show('prize');
  }
@@ -3003,11 +3348,14 @@ function festiveTree(x,floor,height,time,energy){
 let horizonBounds={top:0,width:375},sceneScale=1,sceneOffset=0,sceneWidth=375,sceneHeight=812;
 function syncHorizonBounds(){
  horizonBounds=game.getBoundingClientRect();
+ if(horizonBounds.width<=0||horizonBounds.height<=0)return;
  sceneScale=Math.min(horizonBounds.width/W,horizonBounds.height/H);
  sceneHeight=horizonBounds.height/sceneScale;
  sceneWidth=horizonBounds.width/sceneScale;sceneOffset=(sceneWidth-W)/2;
  game.style.setProperty('--panel-width',`${W*sceneScale}px`);
- canvas.width=Math.round(horizonBounds.width*devicePixelRatio);canvas.height=Math.round(horizonBounds.height*devicePixelRatio);
+ const width=Math.round(horizonBounds.width*devicePixelRatio),height=Math.round(horizonBounds.height*devicePixelRatio);
+ if(canvas.width!==width)canvas.width=width;
+ if(canvas.height!==height)canvas.height=height;
 }
 new ResizeObserver(syncHorizonBounds).observe(game);
 window.addEventListener('resize',syncHorizonBounds);
@@ -4224,7 +4572,15 @@ function drawSnowPuff(x,y,age,strength=1){
  ctx.restore();
 }
 
+function showFatalError(error) {
+ console.error(error);
+ DobroAudio.silence();
+ game.dataset.view='loading';
+ el('loading-text').hidden=false;
+ el('loading-text').textContent='Не удалось запустить игру. Перезагрузите страницу.';
+}
 function frame(time) {
+ try {
   const dt = lastTime === undefined ? 0 : Math.min((time-lastTime)/1000,.05);
   lastTime = time;
   if (!document.hidden) {
@@ -4263,12 +4619,13 @@ function frame(time) {
     else drawMenu();
   }
   requestAnimationFrame(frame);
+ }catch(error){showFatalError(error);}
 }
 
 Promise.all(Object.entries(ASSETS).map(([key,url]) => new Promise((resolve,reject) => {
   const image = new Image();
   image.onload = () => { art[key] = image; resolve(); };
-  image.onerror = reject;
+  image.onerror = () => reject(new Error('Failed to decode embedded asset: '+key));
   image.src = url;
 }))).then(() => {
   const ramCards=art.ramCards&&readWardrobeSheet(art.ramCards,2,4,17,2);
@@ -4299,10 +4656,10 @@ Promise.all(Object.entries(ASSETS).map(([key,url]) => new Promise((resolve,rejec
   routeLogo=prepareRouteLogo();
   el('loading-text').hidden = true;
   show('home');
+  if(DobroServer.enabled){game.dataset.server='true';serverTask(initOnline,'Проверяем приглашение…');}
   requestAnimationFrame(frame);
 }).catch(error => {
-  console.error(error);
-  el('loading-text').textContent = 'Не удалось загрузить игру. Откройте файл ещё раз.';
+  showFatalError(error);
 });
 
 // The snow cap is drawn from the same stepped surface the player lands on.
